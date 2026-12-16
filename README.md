@@ -54,6 +54,9 @@ First reports usually arrive one or two days later.
 
 ## Update
 
+mailcow's `update.sh` pulls all images, including this one, so the add-on is updated with every
+mailcow update. To update it in between:
+
 ```bash
 docker compose pull reports-mailcow
 docker compose up -d reports-mailcow
