@@ -306,5 +306,17 @@ class LanguageFileTests(unittest.TestCase):
             self.assertEqual(set(keys), base, f"keys differ in {f.name}")
 
 
+class DnsAssistantTests(unittest.TestCase):
+    """The DNS assistant is PHP: run its case file (tests/dns_assistant_test.php) when php is installed."""
+
+    def test_dns_assistant_cases(self):
+        import shutil
+        if not shutil.which("php"):
+            self.skipTest("php not installed")
+        script = pathlib.Path(__file__).resolve().parent / "dns_assistant_test.php"
+        res = subprocess.run(["php", str(script)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

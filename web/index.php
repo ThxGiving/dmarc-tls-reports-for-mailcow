@@ -376,6 +376,7 @@ if (($last_daily && date('Y-m-d', $last_daily) === date('Y-m-d')) || $next_run <
 $run_pending = file_exists($data_dir . '/run-now');
 
 // ---------------------------------------------------------------- DNS assistant
+// dns-assistant:begin (tests/dns_assistant_test.php runs this part with fake DNS answers)
 $dns = [];
 $report_mb = $settings['mailbox'] ?? '';
 $report_dom = $report_mb ? substr(strrchr($report_mb, '@'), 1) : '';
@@ -509,6 +510,7 @@ foreach ($dns as $r) {
 }
 $dns_todo = array_values($dns_todo);
 $dns_ok_n = count(array_filter($dns, function ($r) { return $r['complete']; }));
+// dns-assistant:end
 
 
 // ---------------------------------------------------------------- collector texts (language keys) → viewer's language
