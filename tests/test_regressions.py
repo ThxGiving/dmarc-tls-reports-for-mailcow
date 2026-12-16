@@ -226,5 +226,71 @@ class EntrypointRegressionTests(unittest.TestCase):
         self.assertTrue(poller.conn.refreshed)
 
 
+class SenderTests(unittest.TestCase):
+    """Other senders per domain (settings page): own mail only for the domain they are listed for."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.patches = [patch.object(collector, "DB_PATH", str(pathlib.Path(self.temp.name) / "reports.db")),
+                        patch.object(collector, "OWN_IPS", {collector.ipaddress.ip_address("192.0.2.1")}),
+                        patch.object(collector, "SENDERS", collector._senders([
+                            {"domain": "external.net", "nets": ["198.51.100.0/24", "2001:db8::/32"]},
+                            {"domain": "observed.com", "nets": []}]))]
+        for x in self.patches:
+            x.start()
+        self.db = collector.db_open()
+
+    def tearDown(self):
+        self.db.close()
+        for x in reversed(self.patches):
+            x.stop()
+        self.temp.cleanup()
+
+    @staticmethod
+    def report(domain, ip, report_id):
+        return f"""<feedback>
+          <report_metadata><org_name>Receiver</org_name><report_id>{report_id}</report_id>
+            <date_range><begin>1761955200</begin><end>1762041600</end></date_range></report_metadata>
+          <policy_published><domain>{domain}</domain><p>reject</p></policy_published>
+          <record><row><source_ip>{ip}</source_ip><count>2</count>
+            <policy_evaluated><disposition>none</disposition><dkim>fail</dkim><spf>fail</spf></policy_evaluated>
+          </row><identifiers><header_from>{domain}</header_from></identifiers><auth_results/></record>
+        </feedback>"""
+
+    def test_invalid_entries_are_dropped(self):
+        senders = collector._senders([{"domain": "ok.example", "nets": ["10.0.0.0/8", "bogus", "10.1.2.3/40"]},
+                                      {"domain": "-bad-.example", "nets": []}, "nonsense",
+                                      {"domain": "list.example", "nets": "10.0.0.1"}])
+        self.assertEqual(list(senders), ["ok.example"])
+        self.assertEqual([str(n) for n in senders["ok.example"]], ["10.0.0.0/8"])
+        self.assertEqual(collector._senders({"domain": "x.example"}), {})
+
+    def test_sender_counts_as_own_only_for_its_domain(self):
+        self.assertTrue(collector.is_own("198.51.100.7", "external.net"))
+        self.assertTrue(collector.is_own("2001:db8::25", "external.net"))
+        self.assertFalse(collector.is_own("198.51.100.7", "example.org"))   # same IP for another domain: spoofing
+        self.assertTrue(collector.is_own("192.0.2.1", "observed.com"))       # mailcow's own IP counts everywhere
+        self.assertFalse(collector.is_own("not-an-ip", "external.net"))
+
+    def test_failed_mail_from_sender_alerts_and_foreign_ip_is_spoofing(self):
+        own, foreign = findings(), findings()
+        collector.parse_dmarc(self.report("external.net", "198.51.100.7", "r1"), own, self.db, 1762041700)
+        collector.parse_dmarc(self.report("example.org", "198.51.100.7", "r2"), foreign, self.db, 1762041700)
+        self.assertEqual(own["dmarc_own_fail"], 2)
+        self.assertEqual(len(own["alerts"]), 1)
+        self.assertEqual(foreign["dmarc_own_fail"], 0)
+        self.assertEqual(foreign["spoof"], {"example.org": 2})
+
+    def test_reclassify_follows_changed_senders(self):
+        collector.parse_dmarc(self.report("external.net", "203.0.113.9", "r1"), findings(), self.db, 1762041700)
+        own = lambda: self.db.execute("SELECT own FROM dmarc_rows").fetchone()[0]  # noqa: E731
+        self.assertEqual(own(), 0)
+        with patch.object(collector, "SENDERS", collector._senders([{"domain": "external.net", "nets": ["203.0.113.0/24"]}])):
+            collector.reclassify(self.db)
+            self.assertEqual(own(), 1)
+        collector.reclassify(self.db)
+        self.assertEqual(own(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

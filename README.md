@@ -15,6 +15,8 @@ Features:
 - Issue list with a short "what to do" for each entry. Issues can be marked as done and only come back if a newer report shows the same problem.
 - Per-domain status, 52-week trend, results per receiver (Google, Microsoft, ...), TLS failures, spoofing sources with reverse DNS, and a hint when a domain is ready for `p=reject`.
 - Detects your own server IPs the same way mailcow's DNS check does (`SNAT_TO_SOURCE` or ip4/ip6.mailcow.email).
+- Other senders per domain (IP addresses or CIDR networks), e.g. a newsletter service: their mail counts as own mail of that
+  domain only. Domains that are not in mailcow can be added the same way and show up as external domains.
 - DNS assistant: lists the TXT records each domain needs (DMARC `rua`, TLS-RPT, external destination authorization) and checks them live.
   Subdomains covered by their parent's DMARC record need no record of their own, domains without MX need no TLS-RPT record.
 - New reports are processed within seconds of arriving (IMAP IDLE on the report mailbox). A daily run catches anything that was missed.

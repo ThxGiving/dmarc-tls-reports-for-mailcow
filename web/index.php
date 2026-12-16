@@ -117,6 +117,44 @@ $check_alert = function (array $alert, $mb) {
   return $errors;
 };
 
+// other senders per domain: one line per domain, "domain: IP or CIDR, ...". A domain that is not in mailcow
+// is added as an external domain (reports, DNS assistant); without addresses its mail is only shown.
+$parse_senders = function ($text) {
+  $out = []; $errors = [];
+  foreach (preg_split('/\r?\n/', (string) $text) as $line) {
+    $line = trim($line);
+    if ($line === '') { continue; }
+    $parts = explode(':', $line, 2);
+    // an IPv6 address without a domain in front would be split at its first colon: report the whole line
+    $dom = rtrim(strtolower(trim($parts[0])), '.');
+    if (!preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $dom) || isset($out[$dom])) {
+      $errors[] = htmlspecialchars($line); continue;
+    }
+    $nets = [];
+    foreach (preg_split('/[\s,;]+/', trim($parts[1] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $net) {
+      $pair = explode('/', $net, 2);
+      $ip = filter_var($pair[0], FILTER_VALIDATE_IP);
+      $max = $ip && strpos($ip, ':') !== false ? 128 : 32;
+      if (!$ip || (isset($pair[1]) && (!ctype_digit($pair[1]) || (int) $pair[1] > $max))) { $errors[] = htmlspecialchars($dom . ': ' . $net); continue; }
+      $nets[] = isset($pair[1]) ? $ip . '/' . (int) $pair[1] : $ip;
+    }
+    if (count($nets) > 50) { $errors[] = $dom . ': max. 50'; }
+    $out[$dom] = ['domain' => $dom, 'nets' => array_values(array_unique($nets))];
+  }
+  if (count($out) > 100) { $errors[] = 'max. 100'; }
+  return [array_values($out), $errors];
+};
+$senders_text = function ($list) {
+  $lines = [];
+  foreach ((array) $list as $e) {
+    if (is_array($e) && is_string($e['domain'] ?? null)) { $lines[] = $e['domain'] . (empty($e['nets']) ? '' : ': ' . implode(', ', (array) $e['nets'])); }
+  }
+  return implode("\n", $lines);
+};
+// settings.json is writable by the web server: validate again what was stored
+[$senders] = $parse_senders($senders_text($settings['senders'] ?? []));
+$external_domains = array_values(array_diff(array_column($senders, 'domain'), $all_domains));
+
 // password that passes any mailcow password policy (upper/lower case, digit, special char)
 $strong_pw = function () { return bin2hex(random_bytes(16)) . 'Aa1-' . bin2hex(random_bytes(8)); };
 // Install the replacement before deleting the working app password. Settings are committed in the
@@ -201,7 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mr_action'])) {
     if ($ips_mode === 'manual' && !$ips) { $errors[] = 'IP'; }
     if (!$protected) { $errors[] = $L['not_protected_t'] ?? 'nginx'; }
     $new_settings = ['mailbox' => $mb, 'alert_to' => implode(',', $alert), 'own_ips' => $ips,
-                     'own_ips_mode' => $ips_mode, 'language' => $lang, 'run_time' => $run_time];
+                     'own_ips_mode' => $ips_mode, 'language' => $lang, 'run_time' => $run_time, 'senders' => $senders];
     $needs_access = $mb !== ($settings['mailbox'] ?? '') || !is_readable($cred_file);
     if ($errors) {
       $flash('danger', $L['invalid'] . ': ' . implode(', ', $errors));
@@ -235,7 +273,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mr_action'])) {
             'tls_enforce_in' => '0', 'tls_enforce_out' => '0']) === false) { $errors[] = 'mailbox'; }
     }
     $new_settings = ['mailbox' => $mb, 'alert_to' => implode(',', $alert), 'own_ips' => [],
-                     'own_ips_mode' => 'auto', 'language' => $lang_code, 'run_time' => '07:30'];
+                     'own_ips_mode' => 'auto', 'language' => $lang_code, 'run_time' => '07:30', 'senders' => []];
     if (!$errors && !$setup_access($mb, $new_settings)) { $errors[] = 'app password'; }
     if ($errors) {
       $flash('danger', $L['invalid'] . ': ' . implode(', ', $errors));
@@ -263,9 +301,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mr_action'])) {
       ]);
       if ($ok !== false) {
         $new = $settings; $new['mailbox'] = $local . '@' . $dom;
-        $new = array_intersect_key($new, array_flip(['mailbox', 'alert_to', 'own_ips', 'own_ips_mode', 'language', 'run_time']));
+        $new = array_intersect_key($new, array_flip(['mailbox', 'alert_to', 'own_ips', 'own_ips_mode', 'language', 'run_time', 'senders']));
         if ($setup_access($local . '@' . $dom, $new)) { @touch($data_dir . '/run-now'); }
       }
+    }
+  }
+  elseif ($action === 'sender_save' || $action === 'sender_delete') {
+    $go_tab = 'settings';
+    $orig = strtolower(trim($_POST['orig'] ?? ''));
+    $pos = array_search($orig, array_column($senders, 'domain'), true);   // an edited entry keeps its place
+    $list = $senders;
+    if ($pos !== false) { array_splice($list, $pos, 1); }
+    $errors = [];
+    if ($action === 'sender_save') {
+      $dom = trim($_POST['domain'] ?? '');
+      [$entry, $errors] = $parse_senders($dom . ':' . preg_replace('/\s+/', ' ', (string) ($_POST['nets'] ?? '')));
+      if (!$errors && !$entry) { $errors[] = $L['domain']; }
+      if (!$errors && in_array($entry[0]['domain'], array_column($list, 'domain'), true)) { $errors[] = htmlspecialchars($entry[0]['domain']) . ' (2x)'; }
+      if (!$errors && count($list) >= 100) { $errors[] = 'max. 100'; }
+      if (!$errors) { array_splice($list, $pos === false ? count($list) : $pos, 0, [$entry[0]]); }
+    }
+    if (!$protected) { $errors[] = $L['not_protected_t'] ?? 'nginx'; }
+    $new = array_intersect_key($settings, array_flip(['mailbox', 'alert_to', 'own_ips', 'own_ips_mode', 'language', 'run_time']));
+    $new['senders'] = $list;
+    if ($errors) {
+      $flash('danger', $L['invalid'] . ': ' . implode(', ', $errors));
+    } elseif ($write_json($settings_file, $new)) {
+      @touch($data_dir . '/run-now');   // reclassify stored reports with the new senders
+      $flash('success', $L['saved']);
+    } else {
+      $flash('danger', 'Cannot write ' . basename($settings_file));
     }
   }
   elseif (in_array($action, ['ack', 'ack_all', 'unack'], true)) {
@@ -314,33 +379,12 @@ $run_pending = file_exists($data_dir . '/run-now');
 $dns = [];
 $report_mb = $settings['mailbox'] ?? '';
 $report_dom = $report_mb ? substr(strrchr($report_mb, '@'), 1) : '';
-$fresh = !empty($_GET['fresh']);
 if ($report_mb) {
-  // ?fresh=1 ("Check again"): bypass mailcow's caching resolver (unbound) and ask a public
-  // resolver via DNS-over-HTTPS, so DNS changes show up immediately
-  // returns the record strings (TXT: joined text, MX: target host), or null if the lookup failed
-  $lookup = function ($name, $type) use ($fresh) {
+  // mailcow's own resolver (unbound), the same way mailcow's DNS check asks: no third party involved.
+  // Returns the record strings (TXT: joined text, MX: target host), or null if the lookup failed.
+  $lookup = function ($name, $type) {
     $out = [];
     $code = $type === 'MX' ? 15 : 16;
-    if ($fresh) {
-      $ch = curl_init('https://cloudflare-dns.com/dns-query?type=' . $type . '&name=' . rawurlencode($name));
-      curl_setopt_array($ch, [CURLOPT_HTTPHEADER => ['accept: application/dns-json'], CURLOPT_RETURNTRANSFER => 1,
-                              CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5]);
-      $res = json_decode((string) curl_exec($ch), true);
-      curl_close($ch);
-      if (is_array($res) && isset($res['Status'])) {
-        if (!in_array($res['Status'], [0, 3], true)) { return null; }   // NOERROR / NXDOMAIN
-        foreach ($res['Answer'] ?? [] as $a) {
-          if (($a['type'] ?? 0) !== $code) { continue; }
-          if ($code === 15) { $out[] = rtrim((string) preg_replace('/^\d+\s+/', '', trim($a['data'])), '.'); continue; }
-          preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"/', $a['data'], $m);   // TXT = one or more quoted strings
-          $v = $m[1] ? implode('', $m[1]) : $a['data'];
-          $v = preg_replace_callback('/\\\\(\d{3})/', function ($x) { return chr((int) $x[1]); }, $v);   // \DDD (decimal)
-          $out[] = preg_replace('/\\\\(.)/', '$1', $v);
-        }
-        return $out;
-      }
-    }
     $res = @dns_get_record($name, $code === 15 ? DNS_MX : DNS_TXT);
     if ($res === false) { return null; }
     foreach ($res as $r) { $out[] = $code === 15 ? rtrim((string) ($r['target'] ?? ''), '.') : ($r['txt'] ?? implode('', $r['entries'] ?? [])); }
@@ -373,7 +417,7 @@ if ($report_mb) {
     return false;
   };
   $is_dmarc = function ($v) { return stripos(ltrim($v), 'v=DMARC1') === 0; };
-  foreach ($all_domains as $d) {
+  foreach (array_merge($all_domains, $external_domains) as $d) {
     // TLS-RPT is about mail delivered *to* the domain: not needed without MX (or with a null MX, RFC 7505)
     $mx = $lookup($d, 'MX');
     $tls_needed = $mx === null || (bool) array_filter($mx, function ($h) { return $h !== ''; });
@@ -401,7 +445,7 @@ if ($report_mb) {
     }
     $dmarc_via = null;                             // reports for $d already go to $want via the parent's record
     $todo = [];
-    if ($parent !== null && ($has_report_uri($parent_rec, 'rua', $want) || in_array($parent, $all_domains, true))) {
+    if ($parent !== null && ($has_report_uri($parent_rec, 'rua', $want) || in_array($parent, $all_domains, true) || in_array($parent, $external_domains, true))) {
       // covered by the parent; if its rua is still missing, the parent's own row lists that change
       $dmarc_via = $parent;
       $dmarc_ok = $has_report_uri($parent_rec, 'rua', $want);
@@ -649,7 +693,7 @@ $tpl = <<<'TWIG'
     <div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
       <thead><tr><th>{{ L.domain }}</th><th>{{ L.status }}</th><th>{{ L.dns }}</th><th class="text-end">{{ L.own_mail }} {{ L.ok }} / {{ L.failed }}</th><th class="text-end">{{ L.tls }} {{ L.ok }} / {{ L.failed }}</th><th class="text-end">{{ L.spoofed }}</th><th>{{ L.policy }}</th><th>{{ L.last_report }}</th></tr></thead>
       <tbody>{% for x in d.domains %}{% set dr = dns_by_domain[x.domain]|default(null) %}<tr>
-        <td><b>{{ x.domain }}</b>{% if not x.configured %} <span class="badge bg-secondary">{{ L.not_configured }}</span>{% endif %}</td>
+        <td><b>{{ x.domain }}</b>{% if x.external|default(false) %} <span class="badge bg-info text-dark">{{ L.external }}</span>{% elseif not x.configured %} <span class="badge bg-secondary">{{ L.not_configured }}</span>{% endif %}</td>
         <td><span class="badge {{ {'red': 'bg-danger', 'green': 'bg-success', 'grey': 'bg-secondary'}[x.status] }}">{{ attribute(L, 'd_' ~ x.note) }}</span>{% if x.reject_ready %} <span class="badge bg-info">{{ L.reject_ready }}</span>{% endif %}</td>
         <td>{% if dr is null %}–{% elseif not dr.complete %}<a href="#settings" class="badge bg-warning text-dark text-decoration-none mr-tab-link">{{ dr.todo ? dr.todo|length ~ ' ' }}✗</a>{% else %}<span class="badge bg-success">✓</span>{% endif %}</td>
         <td class="text-end">{% if x.own_pass or x.own_fail %}{{ x.own_pass }} / <span class="{{ x.own_fail ? 'text-danger fw-bold' }}">{{ x.own_fail }}</span>{% else %}–{% endif %}</td>
@@ -798,11 +842,44 @@ $tpl = <<<'TWIG'
   </div>
 
   <div class="card mb-4">
+    <div class="card-header d-flex align-items-center fs-5"><span>{{ L.senders }}</span>
+      <button type="button" class="btn btn-sm btn-success ms-auto" data-bs-toggle="modal" data-bs-target="#mr-sender" data-domain="" data-nets=""><i class="bi bi-plus-lg me-1"></i>{{ L.sender_add }}</button></div>
+    <div class="card-body{{ senders ? ' pb-0' }}"><p class="text-muted mr-sm mb-{{ senders ? '3' : '0' }}">{{ L.senders_help }}</p></div>
+    {% if senders %}<div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
+      <thead><tr><th>{{ L.domain }}</th><th>{{ L.sender_nets }}</th><th></th></tr></thead>
+      <tbody>{% for e in senders %}<tr>
+        <td><b>{{ e.domain }}</b>{% if e.domain in external_domains %} <span class="badge bg-info text-dark">{{ L.external }}</span>{% endif %}</td>
+        <td class="mr-sm">{% if e.nets %}<code>{{ e.nets|join(', ') }}</code>{% else %}<span class="text-muted">{{ L.sender_observe }}</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="modal" data-bs-target="#mr-sender" data-domain="{{ e.domain }}" data-nets="{{ e.nets|join("\n") }}"><i class="bi bi-pencil-fill"></i></button>
+          <form method="post" class="d-inline"><input type="hidden" name="mr_action" value="sender_delete"><input type="hidden" name="orig" value="{{ e.domain }}">
+            <button class="btn btn-sm btn-danger" title="{{ L.sender_delete }}"><i class="bi bi-trash"></i></button></form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </div>
+  <div class="modal fade" id="mr-sender" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+    <form method="post"><input type="hidden" name="mr_action" value="sender_save"><input type="hidden" name="orig" value="">
+      <div class="modal-header"><h5 class="modal-title">{{ L.senders }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">{{ L.domain }}</label>
+          <input name="domain" class="form-control" list="mr-domains" required placeholder="example.com">
+          <datalist id="mr-domains">{% for dm in mailcow_domains %}<option value="{{ dm }}">{% endfor %}</datalist>
+          <small class="form-text d-block">{{ L.sender_domain_help }}</small></div>
+        <div><label class="form-label">{{ L.sender_nets }}</label>
+          <textarea name="nets" class="form-control font-monospace" rows="4" placeholder="192.0.2.10&#10;198.51.100.0/24&#10;2001:db8::/32"></textarea>
+          <small class="form-text d-block">{{ L.sender_nets_help }}</small></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ L.cancel }}</button>
+        <button class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>{{ L.save }}</button></div>
+    </form>
+  </div></div></div>
+
+  <div class="card mb-4">
     <div class="card-header d-flex align-items-center fs-5"><span>{{ L.dns_t }}</span>
-      <span class="ms-auto mr-sm text-muted me-2">{{ L.checked }} {{ "now"|date('H:i:s') }}{% if fresh %} ({{ L.direct }}){% endif %}</span>
-      <a href="?fresh=1#settings" class="btn btn-sm btn-secondary"><i class="bi bi-arrow-repeat me-1"></i>{{ L.check_again }}</a></div>
+      <span class="ms-auto mr-sm text-muted me-2">{{ L.checked }} {{ "now"|date('H:i:s') }}</span>
+      <a href="?dns={{ "now"|date('U') }}#settings" class="btn btn-sm btn-secondary"><i class="bi bi-arrow-repeat me-1"></i>{{ L.check_again }}</a></div>
     {% if not s.mailbox %}<div class="card-body text-muted">{{ L.no_mailbox }}</div>{% else %}
-    <div class="card-body pb-0"><p class="text-muted mr-sm">{{ L.dns_help|replace({'{mb}': s.mailbox}) }}</p></div>
+    <div class="card-body pb-0"><p class="text-muted mr-sm">{{ L.dns_help|replace({'{mb}': s.mailbox}) }} {{ L.dns_cache }}</p></div>
     <div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
       <thead><tr><th>{{ L.domain }}</th><th>{{ L.dns_tls }}</th><th>{{ L.dns_dmarc }}</th><th>{{ L.dns_auth }}</th></tr></thead>
       <tbody>{% for r in dns %}<tr><td><b>{{ r.domain }}</b></td>
@@ -823,6 +900,7 @@ $tpl = <<<'TWIG'
 </div>
 
 </div></div></div>
+<p class="mr-sm text-muted text-end mt-2 mb-0"><a href="https://github.com/ThxGiving/dmarc-tls-reports-for-mailcow" target="_blank" rel="noopener" class="text-muted text-decoration-none">{{ L.app_name }} {{ app_version }}</a></p>
 {% endif %}
 
 <script>
@@ -836,6 +914,15 @@ $tpl = <<<'TWIG'
     document.querySelectorAll('a.mr-tab-link').forEach(function (a) {
       a.addEventListener('click', function (e) { e.preventDefault(); show(a.getAttribute('href').substring(1)); history.replaceState(null, '', a.getAttribute('href')); });
     });
+    var modal = document.getElementById('mr-sender');
+    if (modal) {
+      modal.addEventListener('show.bs.modal', function (e) {
+        var b = e.relatedTarget, f = modal.querySelector('form').elements;
+        f['orig'].value = f['domain'].value = b.getAttribute('data-domain');
+        f['nets'].value = b.getAttribute('data-nets');
+      });
+      modal.addEventListener('shown.bs.modal', function () { modal.querySelector(modal.querySelector('form').elements['domain'].value ? 'textarea' : 'input[name=domain]').focus(); });
+    }
     document.querySelectorAll('#mr-tabs [data-bs-toggle="tab"]').forEach(function (b) {
       b.addEventListener('shown.bs.tab', function () { history.replaceState(null, '', '#' + b.getAttribute('data-bs-target').replace('#tab-', '')); });
     });
@@ -855,9 +942,9 @@ $template_data = [
   'issues' => $issues, 'open_n' => $open_n, 'worst' => $worst, 'kpi' => $kpi, 'acked' => $acked_list,
   'own_badge' => $pct_badge($kpi['own_pct'] ?? null, $has_open('own:')), 'tls_badge' => $pct_badge($kpi['tls_pct'] ?? null, $has_open('tls:')),
   'chart' => $chart, 'colors' => $series_keys,
-  'mailboxes' => $report_mailboxes, 'report_is_shared' => $report_is_shared, 'main_domains' => $main_domains, 'detected_ips' => $detected_ips, 'run_time' => $run_time,
+  'mailboxes' => $report_mailboxes, 'report_is_shared' => $report_is_shared, 'main_domains' => $main_domains, 'detected_ips' => $detected_ips, 'senders' => $senders, 'external_domains' => $external_domains, 'mailcow_domains' => $all_domains, 'app_version' => preg_match('/^[\w.+-]{1,40}$/', (string) ($container['version'] ?? '')) ? $container['version'] : '', 'run_time' => $run_time,
   'next_run' => $next_run, 'run_pending' => $run_pending, 'protected' => $protected, 'configured' => $configured, 'host' => $_SERVER['HTTP_HOST'] ?? '', 'base_url' => $base_url,
-  'dns' => $dns, 'dns_todo' => $dns_todo, 'dns_by_domain' => $dns_by_domain, 'dns_ok_n' => $dns_ok_n, 'dns_bad' => $dns_bad, 'fresh' => $fresh,
+  'dns' => $dns, 'dns_todo' => $dns_todo, 'dns_by_domain' => $dns_by_domain, 'dns_ok_n' => $dns_ok_n, 'dns_bad' => $dns_bad,
 ];
 
 require_once $_SERVER['DOCUMENT_ROOT'] . '/inc/footer.inc.php';

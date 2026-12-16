@@ -58,7 +58,7 @@ def read_untrusted_json(path, limit=1024 * 1024):
 try:
     _settings = read_untrusted_json(SETTINGS_PATH)
     if isinstance(_settings, dict):
-        CFG.update({k: v for k, v in _settings.items() if k in ("mailbox", "alert_to", "own_ips", "own_ips_mode", "language", "run_time")})
+        CFG.update({k: v for k, v in _settings.items() if k in ("mailbox", "alert_to", "own_ips", "own_ips_mode", "language", "run_time", "senders")})
 except (OSError, ValueError):
     pass
 
@@ -70,6 +70,32 @@ ALERT_TO = [a.strip().lower() for a in str(CFG.get("alert_to", "")).split(",")
             if ADDR_RE.match(a.strip().lower()) and a.strip().lower() != MAILBOX][:10]   # never alert into the report box
 OWN_IPS_MODE = CFG.get("own_ips_mode", "auto")               # "auto" (like mailcow) or "manual"
 OWN_IPS = set()                                             # filled in main() via own_ips()
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def _senders(value):
+    """Other senders per domain from the settings page: [{"domain": ..., "nets": ["ip or CIDR", ...]}].
+    Mail from these networks counts as own mail of that domain only (e.g. a newsletter service, or the
+    mail server of a domain that is not in mailcow)."""
+    out = {}
+    for entry in value if isinstance(value, list) else []:
+        if len(out) >= 100 or not isinstance(entry, dict):
+            continue
+        dom = str(entry.get("domain", "")).strip().lower().rstrip(".")
+        nets = entry.get("nets", [])
+        if not DOMAIN_RE.match(dom) or not isinstance(nets, list):
+            continue
+        valid = []
+        for n in nets[:50]:
+            try:
+                valid.append(ipaddress.ip_network(str(n).strip(), strict=False))
+            except ValueError:
+                pass
+        out[dom] = valid
+    return out
+
+
+SENDERS = _senders(CFG.get("senders"))                       # {domain: [ip_network, ...]}
 DB_PATH = ENV.get("DB_PATH", "/data/reports.db")
 PUBLIC_URL = f"https://{MAILCOW_HOSTNAME}/{WEB_SLUG}/" if MAILCOW_HOSTNAME else ""
 LANG = str(CFG.get("language", "en-gb")).lower()                # alert mails; the web page follows mailcow's UI language
@@ -593,10 +619,7 @@ def parse_dmarc(data, findings, con, received):
                      "result": (a.findtext("result") or "").strip().lower()} for a in rec.findall("auth_results/spf")]
         reasons = [{"type": (r.findtext("type") or "").strip().lower(), "comment": (r.findtext("comment") or "").strip()[:200]}
                    for r in rec.findall("row/policy_evaluated/reason")]
-        try:
-            own = ipaddress.ip_address(ip) in OWN_IPS
-        except ValueError:
-            own = False
+        own = is_own(ip, dom, hfrom)
         passed = "pass" in (dkim, spf)
         if rid:
             con.execute("INSERT INTO dmarc_rows (report, source_ip, count, disposition, dkim, spf, header_from, own,"
@@ -696,8 +719,9 @@ def export(con):
     # domains (last 30 days)
     domains = []
     domains_cfg = configured_domains()
+    external = [d for d in SENDERS if d not in domains_cfg]    # added on the settings page, not in mailcow
     seen = [r[0] for r in q("SELECT DISTINCT domain FROM reports WHERE date_end>=?", since365)]
-    for d in domains_cfg + [s for s in seen if s not in domains_cfg]:
+    for d in domains_cfg + external + [s for s in seen if s not in domains_cfg and s not in external]:
         own = q("SELECT COALESCE(SUM(CASE WHEN r.dkim='pass' OR r.spf='pass' THEN r.count END),0),"
                 " COALESCE(SUM(CASE WHEN NOT(r.dkim='pass' OR r.spf='pass') THEN r.count END),0)"
                 " FROM dmarc_rows r JOIN reports p ON p.id=r.report WHERE p.domain=? AND p.date_end>=? AND r.own=1", d, since30)[0]
@@ -731,7 +755,7 @@ def export(con):
         ready = bool(last) and own[1] == 0 and tls[1] == 0 and days >= 21 and policy != "reject"
         domains.append(dict(domain=d, status=status, note=note, own_pass=own[0], own_fail=own[1], spoof=foreign,
                             tls_ok=tls[0], tls_fail=tls[1], last=last, policy=policy, days=days,
-                            reporters=reporters, reject_ready=ready, configured=d in domains_cfg))
+                            reporters=reporters, reject_ready=ready, configured=d in domains_cfg, external=d in external))
 
     # weekly series (52 weeks)
     weeks = defaultdict(lambda: dict(own_pass=0, own_fail=0, spoof=0, tls_ok=0, tls_fail=0))
@@ -985,14 +1009,29 @@ def process_message(con, guid, uid):
     return ("report", f) if handled else ("foreign", None)
 
 
+def is_own(ip, *domains):
+    """Our server (any current or former address) or one of the other senders of the report's
+    domain or the mail's From domain."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if addr in OWN_IPS:
+        return True
+    return any(addr.version == n.version and addr in n for d in domains for n in SENDERS.get(d, ()))
+
+
 def reclassify(con):
-    """Mark rows from any of our (current or former) addresses as own, everything else as foreign."""
-    for (ip,) in con.execute("SELECT DISTINCT source_ip FROM dmarc_rows").fetchall():
-        try:
-            own = int(ipaddress.ip_address(ip) in OWN_IPS)
-        except ValueError:
-            own = 0
-        con.execute("UPDATE dmarc_rows SET own=? WHERE source_ip=? AND own<>?", (own, ip, own))
+    """Mark rows from our addresses and the domain's other senders as own, everything else as foreign."""
+    cache, changed = {}, []
+    for rowid, ip, dom, hfrom, cur in con.execute("SELECT r.rowid, r.source_ip, p.domain, r.header_from, r.own"
+                                                  " FROM dmarc_rows r JOIN reports p ON p.id=r.report"):
+        key = (ip, dom, hfrom)
+        if key not in cache:
+            cache[key] = int(is_own(ip, dom, hfrom))
+        if cache[key] != cur:
+            changed.append((cache[key], rowid))
+    con.executemany("UPDATE dmarc_rows SET own=? WHERE rowid=?", changed)
 
 
 def _safe(fn, *args):
