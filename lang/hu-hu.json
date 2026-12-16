@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Engedélyezés",
   "not_needed": "nem szükséges",
+  "no_mx": "nem szükséges (nincs MX)",
+  "dmarc_via": "{d} által",
   "missing": "hiányzik",
   "invalid": "Érvénytelen",
   "dns_todo": "Vegye fel a DNS-szolgáltatójánál",

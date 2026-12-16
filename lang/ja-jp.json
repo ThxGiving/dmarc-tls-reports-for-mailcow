@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "承認",
   "not_needed": "不要",
+  "no_mx": "不要（MX なし）",
+  "dmarc_via": "{d} 経由",
   "missing": "未設定",
   "invalid": "無効",
   "dns_todo": "DNS プロバイダーで追加してください",

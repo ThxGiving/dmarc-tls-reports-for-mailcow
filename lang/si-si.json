@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Pooblastilo",
   "not_needed": "ni potrebno",
+  "no_mx": "ni potrebno (brez MX)",
+  "dmarc_via": "prek {d}",
   "missing": "manjka",
   "invalid": "Neveljavno",
   "dns_todo": "Dodajte pri svojem ponudniku DNS",

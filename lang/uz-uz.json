@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Ruxsat",
   "not_needed": "kerak emas",
+  "no_mx": "kerak emas (MX yoʻq)",
+  "dmarc_via": "{d} orqali",
   "missing": "yetishmaydi",
   "invalid": "Notoʻgʻri",
   "dns_todo": "DNS provayderingizda qoʻshing",

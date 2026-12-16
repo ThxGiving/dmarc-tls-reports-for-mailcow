@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "授权",
   "not_needed": "不需要",
+  "no_mx": "不需要（无 MX）",
+  "dmarc_via": "经由 {d}",
   "missing": "缺失",
   "invalid": "无效",
   "dns_todo": "请在你的 DNS 服务商处添加",

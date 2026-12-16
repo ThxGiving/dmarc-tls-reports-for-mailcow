@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Valtuutus",
   "not_needed": "ei tarvita",
+  "no_mx": "ei tarvita (ei MX:ää)",
+  "dmarc_via": "{d} kautta",
   "missing": "puuttuu",
   "invalid": "Virheellinen",
   "dns_todo": "Lisää DNS-palveluntarjoajallasi",

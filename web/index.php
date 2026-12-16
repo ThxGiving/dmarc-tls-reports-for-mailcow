@@ -318,17 +318,21 @@ $fresh = !empty($_GET['fresh']);
 if ($report_mb) {
   // ?fresh=1 ("Check again"): bypass mailcow's caching resolver (unbound) and ask a public
   // resolver via DNS-over-HTTPS, so DNS changes show up immediately
-  $txt = function ($name) use ($fresh) {
+  // returns the record strings (TXT: joined text, MX: target host), or null if the lookup failed
+  $lookup = function ($name, $type) use ($fresh) {
     $out = [];
+    $code = $type === 'MX' ? 15 : 16;
     if ($fresh) {
-      $ch = curl_init('https://cloudflare-dns.com/dns-query?type=TXT&name=' . rawurlencode($name));
+      $ch = curl_init('https://cloudflare-dns.com/dns-query?type=' . $type . '&name=' . rawurlencode($name));
       curl_setopt_array($ch, [CURLOPT_HTTPHEADER => ['accept: application/dns-json'], CURLOPT_RETURNTRANSFER => 1,
                               CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5]);
       $res = json_decode((string) curl_exec($ch), true);
       curl_close($ch);
       if (is_array($res) && isset($res['Status'])) {
+        if (!in_array($res['Status'], [0, 3], true)) { return null; }   // NOERROR / NXDOMAIN
         foreach ($res['Answer'] ?? [] as $a) {
-          if (($a['type'] ?? 0) !== 16) { continue; }
+          if (($a['type'] ?? 0) !== $code) { continue; }
+          if ($code === 15) { $out[] = rtrim((string) preg_replace('/^\d+\s+/', '', trim($a['data'])), '.'); continue; }
           preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"/', $a['data'], $m);   // TXT = one or more quoted strings
           $v = $m[1] ? implode('', $m[1]) : $a['data'];
           $v = preg_replace_callback('/\\\\(\d{3})/', function ($x) { return chr((int) $x[1]); }, $v);   // \DDD (decimal)
@@ -337,8 +341,18 @@ if ($report_mb) {
         return $out;
       }
     }
-    foreach ((array) @dns_get_record($name, DNS_TXT) as $r) { $out[] = $r['txt'] ?? implode('', $r['entries'] ?? []); }
+    $res = @dns_get_record($name, $code === 15 ? DNS_MX : DNS_TXT);
+    if ($res === false) { return null; }
+    foreach ($res as $r) { $out[] = $code === 15 ? rtrim((string) ($r['target'] ?? ''), '.') : ($r['txt'] ?? implode('', $r['entries'] ?? [])); }
     return $out;
+  };
+  $txt = function ($name) use ($lookup) { return (array) $lookup($name, 'TXT'); };
+  // same organizational domain, approximated without the Public Suffix List: one domain is the other
+  // or a subdomain of it (info.example.org / example.org). Siblings (a.example.org / b.example.org)
+  // are not detected, which only leads to an unnecessary authorization record being suggested.
+  $same_org = function ($a, $b) {
+    $a = strtolower($a); $b = strtolower($b);
+    return $a === $b || substr($a, -strlen($b) - 1) === '.' . $b || substr($b, -strlen($a) - 1) === '.' . $a;
   };
   $want = 'mailto:' . $report_mb;
   $tag_value = function ($record, $tag) {
@@ -358,12 +372,16 @@ if ($report_mb) {
     }
     return false;
   };
+  $is_dmarc = function ($v) { return stripos(ltrim($v), 'v=DMARC1') === 0; };
   foreach ($all_domains as $d) {
+    // TLS-RPT is about mail delivered *to* the domain: not needed without MX (or with a null MX, RFC 7505)
+    $mx = $lookup($d, 'MX');
+    $tls_needed = $mx === null || (bool) array_filter($mx, function ($h) { return $h !== ''; });
     $tls = $txt('_smtp._tls.' . $d);
     $dmarc_all = $txt('_dmarc.' . $d);
-    $dmarc = array_values(array_filter($dmarc_all, function ($v) { return stripos(ltrim($v), 'v=DMARC1') === 0; }));
+    $dmarc = array_values(array_filter($dmarc_all, $is_dmarc));
     $dmarc_invalid = array_values(array_diff($dmarc_all, $dmarc));   // e.g. the name pasted into the value
-    $tls_ok = (bool) array_filter($tls, function ($v) use ($want, $tag_value, $has_report_uri) {
+    $tls_ok = !$tls_needed || (bool) array_filter($tls, function ($v) use ($want, $tag_value, $has_report_uri) {
       return strcasecmp((string) $tag_value($v, 'v'), 'TLSRPTv1') === 0 && $has_report_uri($v, 'rua', $want);
     });
     $dmarc_cur = $dmarc[0] ?? '';
@@ -371,36 +389,59 @@ if ($report_mb) {
       $fixed = preg_replace('/^.*?(v=DMARC1)/is', '$1', $dmarc_invalid[0]);
       $dmarc_cur = stripos($fixed, 'v=DMARC1') === 0 ? $fixed : '';
     }
-    $dmarc_has_rua = $dmarc_cur && $has_report_uri($dmarc_cur, 'rua', $want);
-    $dmarc_ok = $dmarc_has_rua && count($dmarc) === 1 && !$dmarc_invalid;
-    if ($dmarc_has_rua) {
-      $dmarc_suggest = $dmarc_cur;
-    } elseif ($dmarc_cur) {
-      $dmarc_suggest = preg_match('/rua=([^;]*)/i', $dmarc_cur)
-        ? preg_replace('/rua=([^;]*)/i', 'rua=$1,' . $want, $dmarc_cur, 1)
-        : rtrim($dmarc_cur, '; ') . '; rua=' . $want;
-    } else {
-      $dmarc_suggest = 'v=DMARC1; p=none; rua=' . $want;
+    // no record of its own: the policy of a parent domain applies (its sp=, otherwise its p=)
+    $parent = null; $parent_rec = '';
+    if (!$dmarc_all) {
+      $labels = explode('.', $d);
+      for ($i = 1; $i < count($labels) - 1 && $parent === null; $i++) {
+        $p = implode('.', array_slice($labels, $i));
+        $found = array_values(array_filter($txt('_dmarc.' . $p), $is_dmarc));
+        if ($found) { $parent = $p; $parent_rec = $found[0]; }
+      }
     }
-    $auth_needed = strcasecmp($d, $report_dom) !== 0;
-    $auth_name = $d . '._report._dmarc.' . $report_dom;
-    $auth_ok = !$auth_needed || (bool) array_filter($txt($auth_name), function ($v) { return stripos($v, 'v=DMARC1') === 0; });
+    $dmarc_via = null;                             // reports for $d already go to $want via the parent's record
     $todo = [];
-    if (!$tls_ok) { $todo[] = ['zone' => $d, 'name' => '_smtp._tls', 'value' => 'v=TLSRPTv1; rua=' . $want, 'action' => $tls ? 'edit' : 'add', 'current' => implode(' | ', $tls)]; }
-    if (!$dmarc_ok) { $todo[] = ['zone' => $d, 'name' => '_dmarc', 'value' => $dmarc_suggest, 'action' => ($dmarc || $dmarc_invalid) ? 'edit' : 'add', 'current' => implode(' | ', array_merge($dmarc, $dmarc_invalid))]; }
-    if (!$auth_ok) { $todo[] = ['zone' => $report_dom, 'name' => $d . '._report._dmarc', 'value' => 'v=DMARC1', 'action' => 'add', 'current' => '']; }
-    $dns[] = ['domain' => $d, 'todo' => $todo, 'tls_ok' => $tls_ok, 'dmarc_ok' => $dmarc_ok,
+    if ($parent !== null && ($has_report_uri($parent_rec, 'rua', $want) || in_array($parent, $all_domains, true))) {
+      // covered by the parent; if its rua is still missing, the parent's own row lists that change
+      $dmarc_via = $parent;
+      $dmarc_ok = $has_report_uri($parent_rec, 'rua', $want);
+    } else {
+      $dmarc_has_rua = $dmarc_cur && $has_report_uri($dmarc_cur, 'rua', $want);
+      $dmarc_ok = $dmarc_has_rua && count($dmarc) === 1 && !$dmarc_invalid;
+      if ($dmarc_has_rua) {
+        $dmarc_suggest = $dmarc_cur;
+      } elseif ($dmarc_cur) {
+        $dmarc_suggest = preg_match('/rua=([^;]*)/i', $dmarc_cur)
+          ? preg_replace('/rua=([^;]*)/i', 'rua=$1,' . $want, $dmarc_cur, 1)
+          : rtrim($dmarc_cur, '; ') . '; rua=' . $want;
+      } else {
+        // keep the protection inherited from the parent instead of lowering it to p=none
+        $pol = $parent !== null ? strtolower((string) ($tag_value($parent_rec, 'sp') ?? $tag_value($parent_rec, 'p'))) : '';
+        $dmarc_suggest = 'v=DMARC1; p=' . (in_array($pol, ['none', 'quarantine', 'reject'], true) ? $pol : 'none') . '; rua=' . $want;
+      }
+      if (!$dmarc_ok) { $todo[] = ['zone' => $d, 'name' => '_dmarc', 'value' => $dmarc_suggest, 'action' => ($dmarc || $dmarc_invalid) ? 'edit' : 'add', 'current' => implode(' | ', array_merge($dmarc, $dmarc_invalid))]; }
+    }
+    // external destination authorization (RFC 7489 7.1) for the domain whose record carries the rua
+    $rua_dom = $dmarc_via ?? $d;
+    $auth_needed = !$same_org($rua_dom, $report_dom);
+    $auth_name = $rua_dom . '._report._dmarc.' . $report_dom;
+    $auth_ok = !$auth_needed || (bool) array_filter($txt($auth_name), $is_dmarc);
+    if (!$tls_ok) { array_unshift($todo, ['zone' => $d, 'name' => '_smtp._tls', 'value' => 'v=TLSRPTv1; rua=' . $want, 'action' => $tls ? 'edit' : 'add', 'current' => implode(' | ', $tls)]); }
+    if (!$auth_ok) { $todo[] = ['zone' => $report_dom, 'name' => $rua_dom . '._report._dmarc', 'value' => 'v=DMARC1', 'action' => 'add', 'current' => '']; }
+    $dns[] = ['domain' => $d, 'todo' => $todo, 'tls_ok' => $tls_ok, 'tls_needed' => $tls_needed, 'dmarc_ok' => $dmarc_ok,
               'dmarc_state' => $dmarc_ok ? 'ok' : (($dmarc_invalid || count($dmarc) > 1) ? 'invalid' : 'missing'),
-              'auth_needed' => $auth_needed, 'auth_ok' => $auth_ok];
+              'dmarc_via' => $dmarc_via, 'auth_needed' => $auth_needed, 'auth_ok' => $auth_ok,
+              'complete' => $tls_ok && $dmarc_ok && $auth_ok];
   }
 }
 $dns_by_domain = [];
 $dns_todo = [];
 foreach ($dns as $r) {
   $dns_by_domain[$r['domain']] = $r;
-  foreach ($r['todo'] as $x) { $dns_todo[] = $x; }
+  foreach ($r['todo'] as $x) { $dns_todo[$x['zone'] . ' ' . $x['name']] = $x; }   // a parent's authorization only once
 }
-$dns_ok_n = count(array_filter($dns, function ($r) { return !$r['todo']; }));
+$dns_todo = array_values($dns_todo);
+$dns_ok_n = count(array_filter($dns, function ($r) { return $r['complete']; }));
 
 
 // ---------------------------------------------------------------- collector texts (language keys) → viewer's language
@@ -610,7 +651,7 @@ $tpl = <<<'TWIG'
       <tbody>{% for x in d.domains %}{% set dr = dns_by_domain[x.domain]|default(null) %}<tr>
         <td><b>{{ x.domain }}</b>{% if not x.configured %} <span class="badge bg-secondary">{{ L.not_configured }}</span>{% endif %}</td>
         <td><span class="badge {{ {'red': 'bg-danger', 'green': 'bg-success', 'grey': 'bg-secondary'}[x.status] }}">{{ attribute(L, 'd_' ~ x.note) }}</span>{% if x.reject_ready %} <span class="badge bg-info">{{ L.reject_ready }}</span>{% endif %}</td>
-        <td>{% if dr is null %}–{% elseif dr.todo %}<a href="#settings" class="badge bg-warning text-dark text-decoration-none mr-tab-link">{{ dr.todo|length }} ✗</a>{% else %}<span class="badge bg-success">✓</span>{% endif %}</td>
+        <td>{% if dr is null %}–{% elseif not dr.complete %}<a href="#settings" class="badge bg-warning text-dark text-decoration-none mr-tab-link">{{ dr.todo ? dr.todo|length ~ ' ' }}✗</a>{% else %}<span class="badge bg-success">✓</span>{% endif %}</td>
         <td class="text-end">{% if x.own_pass or x.own_fail %}{{ x.own_pass }} / <span class="{{ x.own_fail ? 'text-danger fw-bold' }}">{{ x.own_fail }}</span>{% else %}–{% endif %}</td>
         <td class="text-end">{% if x.tls_ok or x.tls_fail %}{{ x.tls_ok }} / <span class="{{ x.tls_fail ? 'text-danger fw-bold' }}">{{ x.tls_fail }}</span>{% else %}–{% endif %}</td>
         <td class="text-end">{{ x.spoof ?: '–' }}</td>
@@ -765,8 +806,8 @@ $tpl = <<<'TWIG'
     <div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
       <thead><tr><th>{{ L.domain }}</th><th>{{ L.dns_tls }}</th><th>{{ L.dns_dmarc }}</th><th>{{ L.dns_auth }}</th></tr></thead>
       <tbody>{% for r in dns %}<tr><td><b>{{ r.domain }}</b></td>
-        <td>{% if r.tls_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ L.missing }}</span>{% endif %}</td>
-        <td>{% if r.dmarc_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ attribute(L, r.dmarc_state) }}</span>{% endif %}</td>
+        <td>{% if not r.tls_needed %}<span class="text-muted mr-sm">{{ L.no_mx }}</span>{% elseif r.tls_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ L.missing }}</span>{% endif %}</td>
+        <td>{% if r.dmarc_ok %}<span class="badge bg-success">✓</span>{% elseif r.dmarc_via %}<span class="badge bg-warning text-dark">✗</span>{% else %}<span class="badge bg-danger">{{ attribute(L, r.dmarc_state) }}</span>{% endif %}{% if r.dmarc_via %} <span class="text-muted mr-sm">{{ L.dmarc_via|replace({'{d}': r.dmarc_via}) }}</span>{% endif %}</td>
         <td>{% if not r.auth_needed %}<span class="text-muted mr-sm">{{ L.not_needed }}</span>{% elseif r.auth_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ L.missing }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% if dns_todo %}

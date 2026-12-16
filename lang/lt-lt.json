@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Leidimas",
   "not_needed": "nereikia",
+  "no_mx": "nereikia (nėra MX)",
+  "dmarc_via": "per {d}",
   "missing": "trūksta",
   "invalid": "Netinkamas",
   "dns_todo": "Pridėkite pas savo DNS tiekėją",

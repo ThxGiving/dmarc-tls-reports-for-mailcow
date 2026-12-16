@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Дозвіл",
   "not_needed": "не потрібно",
+  "no_mx": "не потрібно (немає MX)",
+  "dmarc_via": "через {d}",
   "missing": "відсутній",
   "invalid": "Недійсний",
   "dns_todo": "Додайте у свого DNS-провайдера",

@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Yetkilendirme",
   "not_needed": "gerekli değil",
+  "no_mx": "gerekli değil (MX yok)",
+  "dmarc_via": "{d} üzerinden",
   "missing": "eksik",
   "invalid": "Geçersiz",
   "dns_todo": "DNS sağlayıcınızda ekleyin",

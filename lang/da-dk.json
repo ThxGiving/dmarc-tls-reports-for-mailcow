@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Godkendelse",
   "not_needed": "ikke nødvendig",
+  "no_mx": "ikke nødvendig (ingen MX)",
+  "dmarc_via": "via {d}",
   "missing": "mangler",
   "invalid": "Ugyldig",
   "dns_todo": "Tilføj hos din DNS-udbyder",

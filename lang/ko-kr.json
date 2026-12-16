@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "권한 부여",
   "not_needed": "필요 없음",
+  "no_mx": "필요 없음 (MX 없음)",
+  "dmarc_via": "{d} 경유",
   "missing": "없음",
   "invalid": "잘못됨",
   "dns_todo": "DNS 제공업체에서 추가하세요",

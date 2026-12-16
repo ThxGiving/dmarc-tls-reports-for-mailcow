@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Authorization",
   "not_needed": "not needed",
+  "no_mx": "not needed (no MX)",
+  "dmarc_via": "via {d}",
   "missing": "missing",
   "invalid": "Invalid",
   "dns_todo": "Add at your DNS provider",

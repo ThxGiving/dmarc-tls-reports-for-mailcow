@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Autorisatie",
   "not_needed": "niet nodig",
+  "no_mx": "niet nodig (geen MX)",
+  "dmarc_via": "via {d}",
   "missing": "ontbreekt",
   "invalid": "Ongeldig",
   "dns_todo": "Toevoegen bij je DNS-provider",

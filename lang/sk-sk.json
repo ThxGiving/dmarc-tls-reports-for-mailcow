@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Autorizácia",
   "not_needed": "netreba",
+  "no_mx": "netreba (bez MX)",
+  "dmarc_via": "cez {d}",
   "missing": "chýba",
   "invalid": "Neplatné",
   "dns_todo": "Pridajte u svojho poskytovateľa DNS",

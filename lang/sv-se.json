@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Behörighet",
   "not_needed": "behövs inte",
+  "no_mx": "behövs inte (ingen MX)",
+  "dmarc_via": "via {d}",
   "missing": "saknas",
   "invalid": "Ogiltig",
   "dns_todo": "Lägg till hos din DNS-leverantör",

@@ -138,6 +138,8 @@
   "dns_dmarc": "DMARC",
   "dns_auth": "Atļauja",
   "not_needed": "nav vajadzīgs",
+  "no_mx": "nav vajadzīgs (nav MX)",
+  "dmarc_via": "caur {d}",
   "missing": "trūkst",
   "invalid": "Nederīgs",
   "dns_todo": "Pievienojiet pie sava DNS pakalpojumu sniedzēja",

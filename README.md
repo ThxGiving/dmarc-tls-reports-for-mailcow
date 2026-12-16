@@ -16,6 +16,7 @@ Features:
 - Per-domain status, 52-week trend, results per receiver (Google, Microsoft, ...), TLS failures, spoofing sources with reverse DNS, and a hint when a domain is ready for `p=reject`.
 - Detects your own server IPs the same way mailcow's DNS check does (`SNAT_TO_SOURCE` or ip4/ip6.mailcow.email).
 - DNS assistant: lists the TXT records each domain needs (DMARC `rua`, TLS-RPT, external destination authorization) and checks them live.
+  Subdomains covered by their parent's DMARC record need no record of their own, domains without MX need no TLS-RPT record.
 - New reports are processed within seconds of arriving (IMAP IDLE on the report mailbox). A daily run catches anything that was missed.
 - The time of the daily run is set in the settings tab.
 - Uses the language selected in mailcow. All 31 mailcow UI languages are included (`lang/*.json`).
@@ -43,9 +44,9 @@ Features:
 
 | Record | Example |
 |---|---|
-| `_smtp._tls.<domain>` TXT | `v=TLSRPTv1; rua=mailto:reports@example.org` |
+| `_smtp._tls.<domain>` TXT (only for domains with MX) | `v=TLSRPTv1; rua=mailto:reports@example.org` |
 | `_dmarc.<domain>` TXT (add to `rua`) | `v=DMARC1; p=quarantine; rua=mailto:reports@example.org` |
-| `<domain>._report._dmarc.<mailbox-domain>` TXT (only for other domains) | `v=DMARC1` |
+| `<domain>._report._dmarc.<mailbox-domain>` TXT (only for domains outside the mailbox domain and its subdomains) | `v=DMARC1` |
 
 First reports usually arrive one or two days later.
 
