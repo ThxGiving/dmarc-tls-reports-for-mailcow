@@ -425,30 +425,43 @@ if ($report_mb) {
     $dmarc_all = $txt('_dmarc.' . $d);
     $dmarc = array_values(array_filter($dmarc_all, $is_dmarc));
     $dmarc_invalid = array_values(array_diff($dmarc_all, $dmarc));   // e.g. the name pasted into the value
-    $tls_ok = !$tls_needed || (bool) array_filter($tls, function ($v) use ($want, $tag_value, $has_report_uri) {
-      return strcasecmp((string) $tag_value($v, 'v'), 'TLSRPTv1') === 0 && $has_report_uri($v, 'rua', $want);
-    });
+    // RFC 8460 3: records not starting with v=TLSRPTv1 are ignored; unless exactly one is left, senders
+    // treat the domain as not using TLS-RPT at all
+    $tls_v = array_values(array_filter($tls, function ($v) { return (bool) preg_match('/^v=TLSRPTv1\s*(;|$)/', ltrim($v)); }));
+    $tls_ok = !$tls_needed || (count($tls_v) === 1 && $has_report_uri($tls_v[0], 'rua', $want));
+    $tls_state = $tls_ok ? 'ok' : (count($tls_v) > 1 ? 'invalid' : 'missing');
+    $tls_rua = [];                                 // one record with every report address already published, plus ours
+    foreach ($tls_v as $v) {
+      foreach (explode(',', (string) $tag_value($v, 'rua')) as $u) { if (trim($u) !== '') { $tls_rua[strtolower(trim($u))] = trim($u); } }
+    }
+    $tls_rua[strtolower($want)] = $want;
+    $tls_suggest = 'v=TLSRPTv1; rua=' . implode(',', $tls_rua);
     $dmarc_cur = $dmarc[0] ?? '';
     if (!$dmarc_cur && $dmarc_invalid) {           // repair the broken value instead of proposing p=none
       $fixed = preg_replace('/^.*?(v=DMARC1)/is', '$1', $dmarc_invalid[0]);
       $dmarc_cur = stripos($fixed, 'v=DMARC1') === 0 ? $fixed : '';
     }
-    // no record of its own: the policy of a parent domain applies (its sp=, otherwise its p=)
-    $parent = null; $parent_rec = '';
+    // No record of its own: a parent's record applies. Receivers differ in which one: RFC 7489 uses the
+    // organizational domain's record, DMARCbis the nearest one up the tree. Without the Public Suffix List
+    // the topmost record found stands in for the organizational domain (public suffixes have none).
+    $parents = [];                                 // domain => record, nearest first
     if (!$dmarc_all) {
       $labels = explode('.', $d);
-      for ($i = 1; $i < count($labels) - 1 && $parent === null; $i++) {
+      for ($i = 1; $i < count($labels) - 1; $i++) {
         $p = implode('.', array_slice($labels, $i));
         $found = array_values(array_filter($txt('_dmarc.' . $p), $is_dmarc));
-        if ($found) { $parent = $p; $parent_rec = $found[0]; }
+        if (count($found) === 1) { $parents[$p] = $found[0]; }
       }
     }
-    $dmarc_via = null;                             // reports for $d already go to $want via the parent's record
+    $parent = $parents ? array_key_first($parents) : null;
+    $top = $parents ? array_key_last($parents) : null;
+    $covered = $parents && $has_report_uri($parents[$parent], 'rua', $want) && $has_report_uri($parents[$top], 'rua', $want);
+    $dmarc_via = null;                             // reports for $d already go to $want via the parents' records
     $todo = [];
-    if ($parent !== null && ($has_report_uri($parent_rec, 'rua', $want) || in_array($parent, $all_domains, true) || in_array($parent, $external_domains, true))) {
-      // covered by the parent; if its rua is still missing, the parent's own row lists that change
+    if ($covered || ($parent !== null && $parent === $top && (in_array($parent, $all_domains, true) || in_array($parent, $external_domains, true)))) {
+      // covered by the parent(s); if a single parent's rua is still missing, that parent's own row lists the change
       $dmarc_via = $parent;
-      $dmarc_ok = $has_report_uri($parent_rec, 'rua', $want);
+      $dmarc_ok = $covered;
     } else {
       $dmarc_has_rua = $dmarc_cur && $has_report_uri($dmarc_cur, 'rua', $want);
       $dmarc_ok = $dmarc_has_rua && count($dmarc) === 1 && !$dmarc_invalid;
@@ -459,20 +472,30 @@ if ($report_mb) {
           ? preg_replace('/rua=([^;]*)/i', 'rua=$1,' . $want, $dmarc_cur, 1)
           : rtrim($dmarc_cur, '; ') . '; rua=' . $want;
       } else {
-        // keep the protection inherited from the parent instead of lowering it to p=none
-        $pol = $parent !== null ? strtolower((string) ($tag_value($parent_rec, 'sp') ?? $tag_value($parent_rec, 'p'))) : '';
-        $dmarc_suggest = 'v=DMARC1; p=' . (in_array($pol, ['none', 'quarantine', 'reject'], true) ? $pol : 'none') . '; rua=' . $want;
+        // keep the protection inherited from the parents instead of lowering it to p=none: the strictest of
+        // what the nearest and the topmost record apply to subdomains (sp=, otherwise p=)
+        $levels = ['none' => 0, 'quarantine' => 1, 'reject' => 2];
+        $pol = 'none';
+        foreach (array_unique(array_filter([$parent, $top])) as $p) {
+          $x = strtolower((string) ($tag_value($parents[$p], 'sp') ?? $tag_value($parents[$p], 'p')));
+          if (isset($levels[$x]) && $levels[$x] > $levels[$pol]) { $pol = $x; }
+        }
+        $dmarc_suggest = 'v=DMARC1; p=' . $pol . '; rua=' . $want;
       }
       if (!$dmarc_ok) { $todo[] = ['zone' => $d, 'name' => '_dmarc', 'value' => $dmarc_suggest, 'action' => ($dmarc || $dmarc_invalid) ? 'edit' : 'add', 'current' => implode(' | ', array_merge($dmarc, $dmarc_invalid))]; }
     }
-    // external destination authorization (RFC 7489 7.1) for the domain whose record carries the rua
-    $rua_dom = $dmarc_via ?? $d;
-    $auth_needed = !$same_org($rua_dom, $report_dom);
-    $auth_name = $rua_dom . '._report._dmarc.' . $report_dom;
-    $auth_ok = !$auth_needed || (bool) array_filter($txt($auth_name), $is_dmarc);
-    if (!$tls_ok) { array_unshift($todo, ['zone' => $d, 'name' => '_smtp._tls', 'value' => 'v=TLSRPTv1; rua=' . $want, 'action' => $tls ? 'edit' : 'add', 'current' => implode(' | ', $tls)]); }
-    if (!$auth_ok) { $todo[] = ['zone' => $report_dom, 'name' => $rua_dom . '._report._dmarc', 'value' => 'v=DMARC1', 'action' => 'add', 'current' => '']; }
-    $dns[] = ['domain' => $d, 'todo' => $todo, 'tls_ok' => $tls_ok, 'tls_needed' => $tls_needed, 'dmarc_ok' => $dmarc_ok,
+    // external destination authorization (RFC 7489 7.1) for every domain whose record carries the rua
+    $auth_needed = false; $auth_ok = true;
+    foreach ($dmarc_via !== null ? array_unique([$parent, $top]) : [$d] as $rua_dom) {
+      if ($same_org($rua_dom, $report_dom)) { continue; }
+      $auth_needed = true;
+      if (!array_filter($txt($rua_dom . '._report._dmarc.' . $report_dom), $is_dmarc)) {
+        $auth_ok = false;
+        $todo[] = ['zone' => $report_dom, 'name' => $rua_dom . '._report._dmarc', 'value' => 'v=DMARC1', 'action' => 'add', 'current' => ''];
+      }
+    }
+    if (!$tls_ok) { array_unshift($todo, ['zone' => $d, 'name' => '_smtp._tls', 'value' => $tls_suggest, 'action' => $tls ? 'edit' : 'add', 'current' => implode(' | ', $tls)]); }
+    $dns[] = ['domain' => $d, 'todo' => $todo, 'tls_ok' => $tls_ok, 'tls_needed' => $tls_needed, 'tls_state' => $tls_state, 'dmarc_ok' => $dmarc_ok,
               'dmarc_state' => $dmarc_ok ? 'ok' : (($dmarc_invalid || count($dmarc) > 1) ? 'invalid' : 'missing'),
               'dmarc_via' => $dmarc_via, 'auth_needed' => $auth_needed, 'auth_ok' => $auth_ok,
               'complete' => $tls_ok && $dmarc_ok && $auth_ok];
@@ -887,7 +910,7 @@ $tpl = <<<'TWIG'
     <div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
       <thead><tr><th>{{ L.domain }}</th><th>{{ L.dns_tls }}</th><th>{{ L.dns_dmarc }}</th><th>{{ L.dns_auth }}</th></tr></thead>
       <tbody>{% for r in dns %}<tr><td><b>{{ r.domain }}</b></td>
-        <td>{% if not r.tls_needed %}<span class="text-muted mr-sm">{{ L.no_mx }}</span>{% elseif r.tls_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ L.missing }}</span>{% endif %}</td>
+        <td>{% if not r.tls_needed %}<span class="text-muted mr-sm">{{ L.no_mx }}</span>{% elseif r.tls_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ attribute(L, r.tls_state) }}</span>{% endif %}</td>
         <td>{% if r.dmarc_ok %}<span class="badge bg-success">✓</span>{% elseif r.dmarc_via %}<span class="badge bg-warning text-dark">✗</span>{% else %}<span class="badge bg-danger">{{ attribute(L, r.dmarc_state) }}</span>{% endif %}{% if r.dmarc_via %} <span class="text-muted mr-sm">{{ L.dmarc_via|replace({'{d}': r.dmarc_via}) }}</span>{% endif %}</td>
         <td>{% if not r.auth_needed %}<span class="text-muted mr-sm">{{ L.not_needed }}</span>{% elseif r.auth_ok %}<span class="badge bg-success">✓</span>{% else %}<span class="badge bg-danger">{{ L.missing }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
