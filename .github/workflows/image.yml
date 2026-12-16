@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write        # create the GitHub release after the image is pushed
   packages: write
 
 jobs:
@@ -37,3 +37,17 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: APP_VERSION=${{ github.ref_name }}
+      # release notes = message of the tagged commit plus the update commands; a release that
+      # already exists (written by hand) is left alone. Created only after the image is pushed,
+      # so "Latest" never points to a version without an image.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
+          {
+            git log -1 --format='%s%n%n%b' HEAD
+            printf '\nUpdate:\n\n```bash\ndocker compose pull reports-mailcow\ndocker compose up -d reports-mailcow\n```\n'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
