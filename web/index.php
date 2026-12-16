@@ -579,6 +579,9 @@ $tpl = <<<'TWIG'
   .mr-legend span{margin-right:1rem;white-space:nowrap} .mr-legend i{display:inline-block;width:.8rem;height:.8rem;margin-right:.3rem;vertical-align:-1px}
   .mr-sm{font-size:.85em} .mr-nowrap{white-space:nowrap} details summary{cursor:pointer}
   .mr-issue-what{font-size:.9em;opacity:.8}
+  /* Bootstrap hides the scrollbar while a modal is open and pads the body instead; mailcow's CSS
+     removes that padding, so the page would get wider and reflow. Keep the scrollbar instead. */
+  body.modal-open{overflow:auto!important}
 </style>
 
 {% if not protected %}
@@ -826,7 +829,8 @@ $tpl = <<<'TWIG'
             <small class="form-text d-block">{{ L.language_help }}</small></div></div>
           <button class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>{{ L.save }}</button>
         </form>
-      </div></div>
+      </div>
+      <div class="card-footer mr-sm text-muted">{{ L.app_name }} {% if app_version starts with 'v' %}<a href="https://github.com/ThxGiving/dmarc-tls-reports-for-mailcow/releases/tag/{{ app_version }}" target="_blank" rel="noopener">{{ app_version }}</a>{% else %}{{ app_version ?: '–' }}{% endif %}</div></div>
     </div>
     <div class="col-xl-6">
       <div class="card mb-4"><div class="card-header fs-5">{{ L.new_mailbox }}</div><div class="card-body">
@@ -900,7 +904,6 @@ $tpl = <<<'TWIG'
 </div>
 
 </div></div></div>
-<p class="mr-sm text-muted text-end mt-2 mb-0"><a href="https://github.com/ThxGiving/dmarc-tls-reports-for-mailcow" target="_blank" rel="noopener" class="text-muted text-decoration-none">{{ L.app_name }} {{ app_version }}</a></p>
 {% endif %}
 
 <script>
