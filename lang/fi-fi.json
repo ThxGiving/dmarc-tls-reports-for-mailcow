@@ -125,7 +125,7 @@
   "ips_manual": "Manuaalinen (yksi IP per rivi)",
   "ips_not_detected": "ei tällä hetkellä tunnistettavissa",
   "ips_help": "Näistä osoitteista tuleva posti lasketaan omaksi kaikille verkkotunnuksille. Automaattinen: kuten mailcow'n DNS-tarkistus (SNAT_TO_SOURCE tai ip4/ip6.mailcow.email). Muut palvelimet, jotka lähettävät vain yksittäisille verkkotunnuksille, kuuluvat kohtaan \"Muut lähettäjät\".",
-  "senders": "Muut lähettäjät",
+  "other_senders": "Muut lähettäjät",
   "senders_help": "Palvelimet, jotka tämän mailcow-palvelimen lisäksi lähettävät postia yksittäisille verkkotunnuksille, esim. uutiskirjepalvelu, sekä verkkotunnukset, jotka eivät ole mailcow'ssa. Niiden posti lasketaan omaksi vain kyseiselle verkkotunnukselle. mailcow'n ulkopuoliset verkkotunnukset näytetään ulkoisina; ilman osoitteita niiden raportit vain näytetään.",
   "external": "ulkoinen",
   "sender_add": "Lisää verkkotunnus",

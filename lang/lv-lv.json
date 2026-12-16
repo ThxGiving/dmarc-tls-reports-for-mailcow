@@ -125,7 +125,7 @@
   "ips_manual": "Manuāli (viena IP katrā rindā)",
   "ips_not_detected": "pašlaik nav nosakāms",
   "ips_help": "Pasts no šīm adresēm visiem domēniem tiek uzskatīts par savu. Automātiski: kā mailcow DNS pārbaude (SNAT_TO_SOURCE vai ip4/ip6.mailcow.email). Citi serveri, kas sūta tikai atsevišķiem domēniem, jānorāda sadaļā “Citi sūtītāji”.",
-  "senders": "Citi sūtītāji",
+  "other_senders": "Citi sūtītāji",
   "senders_help": "Serveri, kas papildus šim mailcow serverim sūta pastu atsevišķiem domēniem, piem., jaunumu vēstuļu pakalpojums, un domēni, kas nav mailcow. To pasts tiek uzskatīts par savu tikai šim domēnam. Domēni ārpus mailcow tiek rādīti kā ārēji; bez adresēm to atskaites tiek tikai rādītas.",
   "external": "ārējs",
   "sender_add": "Pievienot domēnu",

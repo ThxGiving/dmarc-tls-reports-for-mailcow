@@ -125,7 +125,7 @@
   "ips_manual": "Manual (one IP per line)",
   "ips_not_detected": "currently not detectable",
   "ips_help": "Mail from these addresses counts as own mail for all domains. Automatic: like mailcow's DNS check (SNAT_TO_SOURCE or ip4/ip6.mailcow.email). Other servers that send for single domains go under \"Other senders\".",
-  "senders": "Other senders",
+  "other_senders": "Other senders",
   "senders_help": "Servers that send mail for single domains besides this mailcow server, e.g. a newsletter service, and domains that are not in mailcow. Their mail counts as own mail of that domain only. Domains that are not in mailcow are shown as external; without addresses their reports are only shown.",
   "external": "external",
   "sender_add": "Add domain",

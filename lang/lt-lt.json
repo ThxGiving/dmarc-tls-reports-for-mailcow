@@ -125,7 +125,7 @@
   "ips_manual": "Rankiniu būdu (vienas IP eilutėje)",
   "ips_not_detected": "šiuo metu nenustatoma",
   "ips_help": "Laiškai iš šių adresų laikomi savais visiems domenams. Automatiškai: kaip mailcow DNS patikra (SNAT_TO_SOURCE arba ip4/ip6.mailcow.email). Kiti serveriai, siunčiantys tik atskiriems domenams, nurodomi skiltyje „Kiti siuntėjai“.",
-  "senders": "Kiti siuntėjai",
+  "other_senders": "Kiti siuntėjai",
   "senders_help": "Serveriai, kurie be šio mailcow serverio siunčia laiškus atskiriems domenams, pvz., naujienlaiškių paslauga, ir domenai, kurių nėra mailcow. Jų laiškai laikomi savais tik tam domenui. Domenai už mailcow ribų rodomi kaip išoriniai; be adresų jų ataskaitos tik rodomos.",
   "external": "išorinis",
   "sender_add": "Pridėti domeną",

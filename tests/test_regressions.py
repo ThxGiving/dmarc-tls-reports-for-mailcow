@@ -292,5 +292,19 @@ class SenderTests(unittest.TestCase):
         self.assertEqual(own(), 0)
 
 
+class LanguageFileTests(unittest.TestCase):
+    def test_no_duplicate_or_missing_keys(self):
+        """A key that appears twice silently overrides the first one (json keeps the last)."""
+        lang = pathlib.Path(__file__).resolve().parent.parent / "lang"
+        base = None
+        for f in sorted(lang.glob("*.json")):
+            pairs = json.loads(f.read_text(encoding="utf-8"), object_pairs_hook=lambda p: p)
+            keys = [k for k, _ in pairs]
+            self.assertEqual(len(keys), len(set(keys)), f"duplicate keys in {f.name}")
+            if base is None:
+                base = set(keys)
+            self.assertEqual(set(keys), base, f"keys differ in {f.name}")
+
+
 if __name__ == "__main__":
     unittest.main()

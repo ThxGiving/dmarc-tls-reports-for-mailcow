@@ -125,7 +125,7 @@
   "ips_manual": "Manuale (un IP per riga)",
   "ips_not_detected": "al momento non rilevabile",
   "ips_help": "La posta da questi indirizzi conta come propria per tutti i domini. Automatico: come il controllo DNS di mailcow (SNAT_TO_SOURCE o ip4/ip6.mailcow.email). Altri server che inviano solo per singoli domini vanno in «Altri mittenti».",
-  "senders": "Altri mittenti",
+  "other_senders": "Altri mittenti",
   "senders_help": "Server che, oltre a questo server mailcow, inviano posta per singoli domini, ad es. un servizio di newsletter, e domini che non sono in mailcow. La loro posta conta come propria solo per quel dominio. I domini fuori da mailcow appaiono come esterni; senza indirizzi i loro rapporti vengono solo mostrati.",
   "external": "esterno",
   "sender_add": "Aggiungi dominio",

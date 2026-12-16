@@ -125,7 +125,7 @@
   "ips_manual": "Elle (her satıra bir IP)",
   "ips_not_detected": "şu anda tespit edilemiyor",
   "ips_help": "Bu adreslerden gelen e-postalar tüm alan adları için kendi e-postanız sayılır. Otomatik: mailcow'un DNS denetimi gibi (SNAT_TO_SOURCE veya ip4/ip6.mailcow.email). Yalnızca bazı alan adları için gönderen diğer sunucular \"Diğer göndericiler\" altına girilir.",
-  "senders": "Diğer göndericiler",
+  "other_senders": "Diğer göndericiler",
   "senders_help": "Bu mailcow sunucusunun yanı sıra belirli alan adları için e-posta gönderen sunucular (ör. bir bülten hizmeti) ve mailcow'da olmayan alan adları. Bunların e-postaları yalnızca o alan adı için kendi e-postanız sayılır. mailcow dışındaki alan adları harici olarak gösterilir; adres yoksa raporları yalnızca gösterilir.",
   "external": "harici",
   "sender_add": "Alan adı ekle",

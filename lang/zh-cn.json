@@ -125,7 +125,7 @@
   "ips_manual": "手动（每行一个 IP）",
   "ips_not_detected": "当前无法检测",
   "ips_help": "来自这些地址的邮件对所有域名都计为自己的邮件。自动：与 mailcow 的 DNS 检查相同 (SNAT_TO_SOURCE 或 ip4/ip6.mailcow.email)。只为个别域名发信的其他服务器请填在“其他发件方”中。",
-  "senders": "其他发件方",
+  "other_senders": "其他发件方",
   "senders_help": "除本 mailcow 服务器外为个别域名发送邮件的服务器（例如新闻简报服务），以及不在 mailcow 中的域名。它们的邮件只对该域名计为自己的邮件。不在 mailcow 中的域名显示为外部；没有地址时只显示其报告。",
   "external": "外部",
   "sender_add": "添加域名",

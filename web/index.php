@@ -846,7 +846,7 @@ $tpl = <<<'TWIG'
   </div>
 
   <div class="card mb-4">
-    <div class="card-header d-flex align-items-center fs-5"><span>{{ L.senders }}</span>
+    <div class="card-header d-flex align-items-center fs-5"><span>{{ L.other_senders }}</span>
       <button type="button" class="btn btn-sm btn-success ms-auto" data-bs-toggle="modal" data-bs-target="#mr-sender" data-domain="" data-nets=""><i class="bi bi-plus-lg me-1"></i>{{ L.sender_add }}</button></div>
     <div class="card-body{{ senders ? ' pb-0' }}"><p class="text-muted mr-sm mb-{{ senders ? '3' : '0' }}">{{ L.senders_help }}</p></div>
     {% if senders %}<div class="table-responsive"><table class="table table-striped w-100 mb-0 align-middle">
@@ -863,7 +863,7 @@ $tpl = <<<'TWIG'
   </div>
   <div class="modal fade" id="mr-sender" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
     <form method="post"><input type="hidden" name="mr_action" value="sender_save"><input type="hidden" name="orig" value="">
-      <div class="modal-header"><h5 class="modal-title">{{ L.senders }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header"><h5 class="modal-title">{{ L.other_senders }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
         <div class="mb-3"><label class="form-label">{{ L.domain }}</label>
           <input name="domain" class="form-control" list="mr-domains" required placeholder="example.com">

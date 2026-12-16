@@ -125,7 +125,7 @@
   "ips_manual": "Handmatig (één IP per regel)",
   "ips_not_detected": "momenteel niet te bepalen",
   "ips_help": "Mail van deze adressen telt voor alle domeinen als eigen mail. Automatisch: zoals de DNS-controle van mailcow (SNAT_TO_SOURCE of ip4/ip6.mailcow.email). Andere servers die alleen voor afzonderlijke domeinen versturen, horen bij \"Andere afzenders\".",
-  "senders": "Andere afzenders",
+  "other_senders": "Andere afzenders",
   "senders_help": "Servers die naast deze mailcow-server mail versturen voor afzonderlijke domeinen, bijv. een nieuwsbriefdienst, en domeinen die niet in mailcow staan. Hun mail telt alleen voor dat domein als eigen mail. Domeinen buiten mailcow worden als extern getoond; zonder adressen worden hun rapporten alleen getoond.",
   "external": "extern",
   "sender_add": "Domein toevoegen",

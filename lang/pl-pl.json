@@ -125,7 +125,7 @@
   "ips_manual": "Ręcznie (jeden IP w wierszu)",
   "ips_not_detected": "obecnie nie do wykrycia",
   "ips_help": "Poczta z tych adresów liczy się jako własna dla wszystkich domen. Automatycznie: jak kontrola DNS w mailcow (SNAT_TO_SOURCE lub ip4/ip6.mailcow.email). Inne serwery wysyłające tylko dla wybranych domen należą do „Inni nadawcy”.",
-  "senders": "Inni nadawcy",
+  "other_senders": "Inni nadawcy",
   "senders_help": "Serwery, które oprócz tego serwera mailcow wysyłają pocztę dla wybranych domen, np. usługa newslettera, oraz domeny spoza mailcow. Ich poczta liczy się jako własna tylko dla tej domeny. Domeny spoza mailcow są pokazywane jako zewnętrzne; bez adresów ich raporty są tylko wyświetlane.",
   "external": "zewnętrzna",
   "sender_add": "Dodaj domenę",

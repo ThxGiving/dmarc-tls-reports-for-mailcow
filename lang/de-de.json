@@ -125,7 +125,7 @@
   "ips_manual": "Manuell (eine IP pro Zeile)",
   "ips_not_detected": "gerade nicht ermittelbar",
   "ips_help": "Mails von diesen Adressen gelten für alle Domains als eigene. Automatisch: wie mailcows DNS-Prüfung (SNAT_TO_SOURCE bzw. ip4/ip6.mailcow.email). Andere Server, die nur für einzelne Domains senden, gehören unter „Weitere Absender“.",
-  "senders": "Weitere Absender",
+  "other_senders": "Weitere Absender",
   "senders_help": "Server, die außer diesem mailcow-Server Mails für einzelne Domains senden, z. B. ein Newsletter-Dienst, und Domains, die nicht in mailcow sind. Ihre Mails gelten nur für diese Domain als eigene. Domains, die nicht in mailcow sind, erscheinen als extern; ohne Adressen werden ihre Berichte nur angezeigt.",
   "external": "extern",
   "sender_add": "Domain hinzufügen",

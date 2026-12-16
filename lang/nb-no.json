@@ -125,7 +125,7 @@
   "ips_manual": "Manuelt (én IP per linje)",
   "ips_not_detected": "kan for øyeblikket ikke oppdages",
   "ips_help": "E-post fra disse adressene regnes som egen e-post for alle domener. Automatisk: som mailcows DNS-sjekk (SNAT_TO_SOURCE eller ip4/ip6.mailcow.email). Andre servere som bare sender for enkelte domener, legges under «Andre avsendere».",
-  "senders": "Andre avsendere",
+  "other_senders": "Andre avsendere",
   "senders_help": "Servere som i tillegg til denne mailcow-serveren sender e-post for enkelte domener, f.eks. en nyhetsbrevtjeneste, og domener som ikke er i mailcow. E-posten deres regnes som egen bare for det domenet. Domener utenfor mailcow vises som eksterne; uten adresser vises rapportene bare.",
   "external": "ekstern",
   "sender_add": "Legg til domene",

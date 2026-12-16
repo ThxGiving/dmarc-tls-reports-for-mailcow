@@ -125,7 +125,7 @@
   "ips_manual": "Kézi (soronként egy IP)",
   "ips_not_detected": "jelenleg nem észlelhető",
   "ips_help": "Az ezekről a címekről érkező levelek minden domainnél sajátnak számítanak. Automatikus: mint a mailcow DNS-ellenőrzése (SNAT_TO_SOURCE vagy ip4/ip6.mailcow.email). Az egyes domainekért küldő más szerverek a „További feladók” alá tartoznak.",
-  "senders": "További feladók",
+  "other_senders": "További feladók",
   "senders_help": "Szerverek, amelyek e mailcow-szerveren kívül egyes domainekért küldenek levelet, pl. hírlevélszolgáltatás, valamint a mailcow-ban nem szereplő domainek. Leveleik csak az adott domainnél számítanak sajátnak. A mailcow-on kívüli domainek külsőként jelennek meg; címek nélkül a jelentéseik csak megjelennek.",
   "external": "külső",
   "sender_add": "Domain hozzáadása",

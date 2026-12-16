@@ -125,7 +125,7 @@
   "ips_manual": "Ručne (jedna IP na riadok)",
   "ips_not_detected": "momentálne nezistiteľné",
   "ips_help": "Pošta z týchto adries sa počíta ako vlastná pre všetky domény. Automaticky: ako kontrola DNS v mailcow (SNAT_TO_SOURCE alebo ip4/ip6.mailcow.email). Iné servery, ktoré odosielajú len pre jednotlivé domény, patria do „Ďalší odosielatelia“.",
-  "senders": "Ďalší odosielatelia",
+  "other_senders": "Ďalší odosielatelia",
   "senders_help": "Servery, ktoré okrem tohto servera mailcow odosielajú poštu pre jednotlivé domény, napr. služba na newslettery, a domény, ktoré nie sú v mailcow. Ich pošta sa počíta ako vlastná len pre danú doménu. Domény mimo mailcow sa zobrazujú ako externé; bez adries sa ich správy len zobrazujú.",
   "external": "externá",
   "sender_add": "Pridať doménu",

@@ -125,7 +125,7 @@
   "ips_manual": "Manuel (une IP par ligne)",
   "ips_not_detected": "actuellement impossible à déterminer",
   "ips_help": "Le courrier de ces adresses compte comme courrier propre pour tous les domaines. Automatique : comme la vérification DNS de mailcow (SNAT_TO_SOURCE ou ip4/ip6.mailcow.email). Les autres serveurs qui envoient seulement pour certains domaines vont dans « Autres expéditeurs ».",
-  "senders": "Autres expéditeurs",
+  "other_senders": "Autres expéditeurs",
   "senders_help": "Serveurs qui, en plus de ce serveur mailcow, envoient du courrier pour certains domaines, p. ex. un service de newsletter, et domaines absents de mailcow. Leur courrier compte comme courrier propre de ce domaine uniquement. Les domaines absents de mailcow apparaissent comme externes ; sans adresses, leurs rapports sont seulement affichés.",
   "external": "externe",
   "sender_add": "Ajouter un domaine",

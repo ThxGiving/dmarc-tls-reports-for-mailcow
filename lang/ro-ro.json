@@ -125,7 +125,7 @@
   "ips_manual": "Manual (un IP pe linie)",
   "ips_not_detected": "momentan nu poate fi detectat",
   "ips_help": "E-mailurile de la aceste adrese contează ca proprii pentru toate domeniile. Automat: ca verificarea DNS a mailcow (SNAT_TO_SOURCE sau ip4/ip6.mailcow.email). Alte servere care trimit doar pentru anumite domenii se trec la „Alți expeditori”.",
-  "senders": "Alți expeditori",
+  "other_senders": "Alți expeditori",
   "senders_help": "Servere care, pe lângă acest server mailcow, trimit e-mailuri pentru anumite domenii, de ex. un serviciu de newsletter, și domenii care nu sunt în mailcow. E-mailurile lor contează ca proprii doar pentru acel domeniu. Domeniile din afara mailcow apar ca externe; fără adrese, rapoartele lor sunt doar afișate.",
   "external": "extern",
   "sender_add": "Adaugă domeniu",

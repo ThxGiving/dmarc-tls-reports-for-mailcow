@@ -125,7 +125,7 @@
   "ips_manual": "Qoʻlda (har qatorda bitta IP)",
   "ips_not_detected": "hozircha aniqlab boʻlmaydi",
   "ips_help": "Bu manzillardan kelgan pochta barcha domenlar uchun oʻz pochtangiz hisoblanadi. Avtomatik: mailcow DNS tekshiruvi kabi (SNAT_TO_SOURCE yoki ip4/ip6.mailcow.email). Faqat ayrim domenlar uchun yuboradigan boshqa serverlar “Boshqa joʻnatuvchilar” boʻlimiga kiritiladi.",
-  "senders": "Boshqa joʻnatuvchilar",
+  "other_senders": "Boshqa joʻnatuvchilar",
   "senders_help": "Ushbu mailcow serveridan tashqari ayrim domenlar uchun pochta yuboradigan serverlar (masalan, axborot byulleteni xizmati) va mailcow’da boʻlmagan domenlar. Ularning pochtasi faqat shu domen uchun oʻz pochtangiz hisoblanadi. mailcow’dan tashqari domenlar tashqi sifatida koʻrsatiladi; manzillarsiz ularning hisobotlari faqat koʻrsatiladi.",
   "external": "tashqi",
   "sender_add": "Domen qoʻshish",

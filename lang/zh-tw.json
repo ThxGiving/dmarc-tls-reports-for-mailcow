@@ -125,7 +125,7 @@
   "ips_manual": "手動（每行一個 IP）",
   "ips_not_detected": "目前無法偵測",
   "ips_help": "來自這些位址的郵件對所有網域都視為自己的郵件。自動：與 mailcow 的 DNS 檢查相同 (SNAT_TO_SOURCE 或 ip4/ip6.mailcow.email)。只為個別網域寄信的其他伺服器請填在「其他寄件方」中。",
-  "senders": "其他寄件方",
+  "other_senders": "其他寄件方",
   "senders_help": "除本 mailcow 伺服器外為個別網域寄送郵件的伺服器（例如電子報服務），以及不在 mailcow 中的網域。它們的郵件只對該網域視為自己的郵件。不在 mailcow 中的網域顯示為外部；沒有位址時只顯示其報告。",
   "external": "外部",
   "sender_add": "新增網域",

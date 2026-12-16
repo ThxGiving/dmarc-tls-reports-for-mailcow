@@ -125,7 +125,7 @@
   "ips_manual": "Thủ công (mỗi dòng một IP)",
   "ips_not_detected": "hiện không xác định được",
   "ips_help": "Thư từ các địa chỉ này được tính là thư của bạn cho mọi tên miền. Tự động: như kiểm tra DNS của mailcow (SNAT_TO_SOURCE hoặc ip4/ip6.mailcow.email). Các máy chủ khác chỉ gửi cho một số tên miền thì nhập ở \"Người gửi khác\".",
-  "senders": "Người gửi khác",
+  "other_senders": "Người gửi khác",
   "senders_help": "Các máy chủ ngoài máy chủ mailcow này gửi thư cho từng tên miền, ví dụ dịch vụ bản tin, và các tên miền không có trong mailcow. Thư của chúng chỉ được tính là thư của bạn cho tên miền đó. Tên miền ngoài mailcow được hiển thị là bên ngoài; không có địa chỉ thì báo cáo chỉ được hiển thị.",
   "external": "bên ngoài",
   "sender_add": "Thêm tên miền",

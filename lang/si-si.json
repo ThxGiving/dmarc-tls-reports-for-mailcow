@@ -125,7 +125,7 @@
   "ips_manual": "Ročno (en IP na vrstico)",
   "ips_not_detected": "trenutno ni mogoče zaznati",
   "ips_help": "Pošta s teh naslovov šteje kot lastna za vse domene. Samodejno: kot preverjanje DNS v mailcow (SNAT_TO_SOURCE ali ip4/ip6.mailcow.email). Drugi strežniki, ki pošiljajo samo za posamezne domene, sodijo pod »Drugi pošiljatelji«.",
-  "senders": "Drugi pošiljatelji",
+  "other_senders": "Drugi pošiljatelji",
   "senders_help": "Strežniki, ki poleg tega strežnika mailcow pošiljajo pošto za posamezne domene, npr. storitev za novice, in domene, ki niso v mailcow. Njihova pošta šteje kot lastna samo za to domeno. Domene zunaj mailcow so prikazane kot zunanje; brez naslovov so njihova poročila samo prikazana.",
   "external": "zunanja",
   "sender_add": "Dodaj domeno",

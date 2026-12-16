@@ -125,7 +125,7 @@
   "ips_manual": "Manuellt (en IP per rad)",
   "ips_not_detected": "kan för närvarande inte identifieras",
   "ips_help": "Post från dessa adresser räknas som egen post för alla domäner. Automatiskt: som mailcows DNS-kontroll (SNAT_TO_SOURCE eller ip4/ip6.mailcow.email). Andra servrar som bara skickar för enskilda domäner anges under ”Andra avsändare”.",
-  "senders": "Andra avsändare",
+  "other_senders": "Andra avsändare",
   "senders_help": "Servrar som utöver denna mailcow-server skickar post för enskilda domäner, t.ex. en nyhetsbrevstjänst, och domäner som inte finns i mailcow. Deras post räknas som egen bara för den domänen. Domäner utanför mailcow visas som externa; utan adresser visas deras rapporter bara.",
   "external": "extern",
   "sender_add": "Lägg till domän",
